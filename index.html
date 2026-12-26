@@ -1132,7 +1132,7 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
     let errT = 0;
     const load = (f) => loaded[f] || (loaded[f] = new Promise((ok, no) => {
       const e = document.createElement("script");
-      e.src = f + "?v=9906d920";
+      e.src = f + "?v=9b024d32";
       e.onload = ok;
       e.onerror = () => {
         delete loaded[f];
@@ -1257,6 +1257,12 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
         }
       });
     }
+    function ritardo(k, ts) {
+      if (!(ts > 0)) return 0;
+      const e = now() - ts;
+      k.sfas = k.sfas === void 0 ? e : Math.min(k.sfas + 1, e);
+      return e - k.sfas;
+    }
     function accept(conn) {
       let k = null;
       conn.on("data", (d) => {
@@ -1291,6 +1297,7 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
           k.lv = LIV.indexOf(d.lv) >= 0 ? d.lv : "normale";
           AUD.play("join");
           k.seq = 0;
+          k.sfas = void 0;
           k.seen = now();
           conn.send({ t: "hi", col: COL[s], slot: s, name: k.name, g: live ? gid : "menu", i: cur });
           path(conn, k);
@@ -1306,6 +1313,7 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
             k.up = clamp(+d.u || 0, -1, 1);
           }
         } else if (d.t === "ping") {
+          ritardo(k, d.ts);
           conn.send({ t: "pong", ts: d.ts });
           if (d.r > 0) {
             k.rtt = +d.r;
@@ -1318,7 +1326,8 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
           if (!live && !loading) pick(cur + (d.v > 0 ? 1 : -1));
         } else if (d.t === "menu") toMenu();
         else if (d.t === "act") {
-          if (live && live.act) live.act(k, d.a);
+          const r = ritardo(k, d.ts);
+          if (live && live.act && !(gid === "fuga" && live.state === "play" && r > 250)) live.act(k, d.a);
         } else if (d.t === "lv") {
           if (LIV.indexOf(d.v) >= 0) k.lv = d.v;
         } else if (d.t === "mus") {
@@ -1684,10 +1693,10 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
     });
     $("bomb").addEventListener("pointerdown", (e) => {
       e.preventDefault();
-      if (conn && conn.open) conn.send({ t: "act", a: scr === "sciame" ? "bomb" : "b" });
+      if (conn && conn.open) conn.send({ t: "act", a: scr === "sciame" ? "bomb" : "b", ts: now() });
     });
     $("brake").addEventListener("pointerdown", () => {
-      if ((scr === "fuga" || scr === "salta" || scr === "re" || scr === "run") && conn && conn.open) conn.send({ t: "act", a: "a" });
+      if ((scr === "fuga" || scr === "salta" || scr === "re" || scr === "run") && conn && conn.open) conn.send({ t: "act", a: "a", ts: now() });
     });
     $("center").onclick = () => {
       zero = ang === null ? 0 : ang;
