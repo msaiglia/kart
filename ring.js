@@ -656,6 +656,8 @@ GIOCHI.ring = function(hub) {
     montante: { d: 0.5, pose: [[0, "piega"], [0.1, "montante"]], c: [0.14, 0.26], r: 1.45, dmg: 9, kb: 4.6, tipo: "vola" },
     calcio: { d: 0.46, pose: [[0, "caricaC"], [0.1, "calcio"], [0.32, "guardia"]], c: [0.15, 0.27], r: 1.85, dmg: 8, kb: 5, tipo: "forte" },
     spazza: { d: 0.46, pose: [[0, "spazza"]], c: [0.12, 0.26], r: 1.75, dmg: 6, kb: 2, tipo: "atterra", basso: 1 },
+    rotante: { d: 0.56, pose: [[0, "caricaC"], [0.12, "calcio"], [0.4, "guardia"]], c: [0.15, 0.34], r: 2.1, dmg: 13, kb: 7.4, tipo: "vola" },
+    falciata: { d: 0.5, pose: [[0, "spazza"]], c: [0.1, 0.3], r: 1.95, dmg: 10, kb: 2, tipo: "atterra", basso: 1 },
     calcioV: { d: 0.9, pose: [[0, "calcioV"]], c: [0.04, 0.8], r: 1.6, dmg: 9, kb: 5.5, tipo: "vola", aria: 1 },
     tuffoP: { d: 0.75, pose: [[0, "tuffoP"]], c: [0.08, 0.5], r: 1.8, dmg: 12, kb: 7, tipo: "vola", balzo: 1 }
   };
@@ -757,8 +759,8 @@ GIOCHI.ring = function(hub) {
     }
     const f = F.find((q) => q.k === k);
     if (!f) return;
-    if (a === "a") f.bA = 0.2;
-    else f.bB = 0.2;
+    if (a === "a") f.bA = 0.3;
+    else f.bB = 0.3;
     f.sm = (f.sm || 0) + 1;
   }
   const metti = (f, s, t) => {
@@ -766,6 +768,10 @@ GIOCHI.ring = function(hub) {
     f.t = t || 0;
     f.h1 = 0;
   };
+  function passo(f, b) {
+    const d = (b.x - f.x) * f.dir;
+    if (f.k && d > 1.05 && d < 2.6) f.vx = f.dir * ((d - 1.05) * 9 + 2);
+  }
   function mossa(f, n) {
     f.M = MO[n];
     f.Mn = n;
@@ -800,6 +806,9 @@ GIOCHI.ring = function(hub) {
       P.botto(px, py, 0.6, 0.5, [0.6, 0.8, 1]);
       return;
     }
+    if (m === MO.pugno2) a.due = true;
+    if (m === MO.rotante) say("Calcio rotante!", 0.9, a.T.col);
+    if (m === MO.falciata) say("Falciata!", 0.9, a.T.col);
     const d = m.dmg * a.T.forza / Math.sqrt(b.T.peso) * (a.corr > 0.5 && !m.balzo ? 1.2 : 1) * (a.cpu ? 0.7 + a.liv * 0.25 : 1);
     ferita(b, d, a);
     ferma = m.tipo === "lieve" ? 0.045 : 0.09;
@@ -849,6 +858,7 @@ GIOCHI.ring = function(hub) {
   const PR = {
     schianto: { d: 1.15, i: 0.82, dmg: 13, pa: [[0, "presa"], [0.16, "sopra"], [0.62, "lancia"]], pd: [[0, 0.85, 0, 0], [0.32, 0.12, 2.05, 90], [0.6, 0.12, 2.1, 90], [0.82, 1.35, 0.27, 90]] },
     ponte: { d: 1.15, i: 0.78, dmg: 14, pa: [[0, "presa"], [0.3, "ponte"]], pd: [[0, 0.72, 0, 0], [0.4, 0.35, 1.7, 100], [0.62, -0.7, 1.5, 200], [0.78, -1.45, 0.3, 270]], gira: 1 },
+    combo: { d: 1.15, i: 0.78, dmg: 19, pa: [[0, "presa"], [0.3, "ponte"]], pd: [[0, 0.72, 0, 0], [0.4, 0.35, 1.7, 100], [0.62, -0.7, 1.5, 200], [0.78, -1.45, 0.3, 270]], gira: 1 },
     frusta: { d: 0.5, i: 0.3, dmg: 2, pa: [[0, "presa"], [0.16, "pugno1"]], pd: [[0, 0.8, 0, 0], [0.3, 1.2, 0, 0]], corda: 1 },
     segreto: { d: 2.5, i: 2.02, dmg: 31, pa: [[0, "presa"], [0.2, "sopra"], [1.72, "lancia"]], pd: [[0, 0.8, 0, 0], [0.3, 0.1, 2.05, 90], [0.7, 0.1, 5.4, 450], [1.6, 0.4, 5.6, 1530], [2.02, 1.3, 0.27, 1530]], su: [[0.3, 0], [0.7, 3.2], [1.6, 3.4], [1.95, 0]] }
   };
@@ -1030,8 +1040,18 @@ GIOCHI.ring = function(hub) {
           AUD.play("jump");
         }
         f.suP = su;
+        const cat = f.due && f.comb === 2 && f.cT > 0;
         if (f.bA > 0) {
           f.bA = 0;
+          if (cat && (giu || f.ax * f.dir > 0.4)) {
+            f.due = false;
+            f.comb = 0;
+            f.corr = 0;
+            mossa(f, giu ? "falciata" : "rotante");
+            passo(f, b);
+            return;
+          }
+          f.due = false;
           if (f.corr > 0.5) {
             f.corr = 0;
             f.rimb = 0;
@@ -1042,6 +1062,7 @@ GIOCHI.ring = function(hub) {
             f.comb = f.cT > 0 ? f.comb % 3 + 1 : 1;
             f.cT = 0.75;
             mossa(f, ["pugno1", "pugno2", "montante"][f.comb - 1]);
+            if (f.comb > 1) passo(f, b);
           }
           return;
         }
@@ -1051,8 +1072,8 @@ GIOCHI.ring = function(hub) {
             schiena(f, b);
             return;
           }
-          if (d < 1.65 && b.y < 0.4 && (b.st === "libero" || b.st === "colpito" || b.st === "cerca") && b.inv <= 0) {
-            const n = f.mt >= 100 ? "segreto" : f.ax * f.dir < -0.4 ? "ponte" : f.ax * f.dir > 0.4 ? "frusta" : "schianto";
+          if (d < (cat ? 2.3 : 1.65) && b.y < 0.4 && (b.st === "libero" || b.st === "colpito" || b.st === "cerca") && b.inv <= 0) {
+            const n = f.mt >= 100 ? "segreto" : cat ? "combo" : f.ax * f.dir < -0.4 ? "ponte" : f.ax * f.dir > 0.4 ? "frusta" : "schianto";
             if (n !== "segreto" && b.st === "cerca") {
               f.vx = -f.dir * 4;
               b.vx = f.dir * 4;
@@ -1062,6 +1083,11 @@ GIOCHI.ring = function(hub) {
               b.dur = 0.25;
               say("Presa evitata", 0.8);
               return;
+            }
+            if (n === "combo") {
+              f.due = false;
+              f.comb = 0;
+              say("Uno, due e ponte!", 1, f.T.col);
             }
             presa(f, b, n);
             return;
@@ -1478,7 +1504,7 @@ GIOCHI.ring = function(hub) {
       P.ui.classList.toggle("alto", pl && !pr);
     }
     const rs = players.filter(online);
-    P.hud(state, "", "", rs.length < 2 ? "Torneo in solitaria" : rs.length > 2 ? "Chi vince resta sul ring" : "Due riprese su tre", (k) => state === "lobby" ? [TIPI[scelte[k.slot]].nome, 0, ""] : null);
+    P.hud(state, "", "", [rs.length < 2 ? "Torneo in solitaria" : rs.length > 2 ? "Chi vince resta sul ring" : "Due riprese su tre", "Combo: due colpi, poi avanti + COLPISCI", "Combo: due colpi, poi giù + COLPISCI", "Combo: due colpi, poi PRESA"][Math.floor(now() / 3500) % 4], (k) => state === "lobby" ? [TIPI[scelte[k.slot]].nome, 0, ""] : null);
   }
   let acc = 0, lh = 0, ls = 0;
   P.quality(hub.quality);

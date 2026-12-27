@@ -817,7 +817,7 @@ GIOCHI.vicoli = function(hub) {
   ui.innerHTML = '<div class="h h0"><i></i></div><div class="h h1"><i></i></div><div class="h h2"><i></i></div><div class="bo"><span></span><div><i></i></div></div><div class="av">AVANTI ►</div>';
   P.ui.insertBefore(ui, P.ui.firstChild);
   const UB = [0, 1, 2].map((i) => ui.querySelector(".h" + i)), UBO = ui.querySelector(".bo"), UAV = ui.querySelector(".av");
-  const MO = { pugno1: { d: 0.27, pose: [[0, "pugno1"]], c: [0.06, 0.15], r: 1.4, dmg: 6, kb: 1.6 }, pugno2: { d: 0.29, pose: [[0, "pugno2"]], c: [0.07, 0.16], r: 1.45, dmg: 6, kb: 1.8 }, calcio: { d: 0.46, pose: [[0, "caricaC"], [0.08, "calcio"], [0.32, "guardia"]], c: [0.12, 0.25], r: 1.8, dmg: 12, kb: 6, giu: 1 }, calcioV: { d: 0.9, pose: [[0, "calcioV"]], c: [0.03, 0.8], r: 1.55, dmg: 12, kb: 6, giu: 1, aria: 1 }, mazza: { d: 0.5, pose: [[0, "mazzaS"], [0.14, "mazzaG"]], c: [0.18, 0.32], r: 2, dmg: 17, kb: 6.5, giu: 1 }, carica: { d: 1, pose: [[0, "carica"], [0.4, "braccio"]], c: [0.42, 0.95], r: 1.6, dmg: 16, kb: 7, giu: 1, scatto: 1 }, ginocchio: { d: 0.3, pose: [[0, "caricaC"]], c: [0.06, 0.16], r: 1.6, dmg: 7, kb: 0 } };
+  const MO = { pugno1: { d: 0.27, pose: [[0, "pugno1"]], c: [0.06, 0.15], r: 1.4, dmg: 6, kb: 1.6 }, pugno2: { d: 0.29, pose: [[0, "pugno2"]], c: [0.07, 0.16], r: 1.45, dmg: 6, kb: 1.8 }, calcio: { d: 0.46, pose: [[0, "caricaC"], [0.08, "calcio"], [0.32, "guardia"]], c: [0.12, 0.25], r: 1.8, dmg: 12, kb: 6, giu: 1 }, calcioV: { d: 0.9, pose: [[0, "calcioV"]], c: [0.03, 0.8], r: 1.55, dmg: 12, kb: 6, giu: 1, aria: 1 }, mazza: { d: 0.5, pose: [[0, "mazzaS"], [0.14, "mazzaG"]], c: [0.18, 0.32], r: 2, dmg: 17, kb: 6.5, giu: 1 }, carica: { d: 1, pose: [[0, "carica"], [0.4, "braccio"]], c: [0.42, 0.95], r: 1.6, dmg: 16, kb: 7, giu: 1, scatto: 1 }, spallata: { d: 0.5, pose: [[0, "carica"], [0.08, "braccio"]], c: [0.06, 0.42], r: 1.5, dmg: 14, kb: 7, giu: 1, corsa: 1 }, montante: { d: 0.46, pose: [[0, "piega"], [0.07, "montante"]], c: [0.09, 0.24], r: 1.55, dmg: 9, kb: 1.4, giu: 1, su: 9 }, giravolta: { d: 0.6, pose: [[0, "calcioV"]], c: [0.05, 0.5], r: 1.9, dmg: 11, kb: 6.5, giu: 1, gira: 1 }, ginocchio: { d: 0.3, pose: [[0, "caricaC"]], c: [0.06, 0.16], r: 1.6, dmg: 7, kb: 0 } };
   let state = "lobby", fase = "", fT = 0, lv = 0, partenza = 0, H = [], N = [], O = [], V = [], clk = 0, sh = 0, cx = 0, onda = 0, blocco = null, coda = [], capo = null, msg = "", mT = 0, mC = "", tS = 0, ferma = 0, avT = 0, dT = 0, scelte = [0, 1, 2];
   const say = (m, t, c) => {
     msg = m;
@@ -952,8 +952,8 @@ GIOCHI.vicoli = function(hub) {
     }
     const h = H.find((q) => q.k === k);
     if (!h || h.out) return;
-    if (a === "a") h.bA = 0.18;
-    else h.bB = 0.18;
+    if (a === "a") h.bA = 0.3;
+    else h.bB = 0.3;
   }
   const metti = (f, s) => {
     f.st = s;
@@ -1040,10 +1040,16 @@ GIOCHI.vicoli = function(hub) {
     bers(a).forEach((e) => {
       if (a.presi.indexOf(e) >= 0) return;
       const dx = (e.x - a.x) * a.dir;
-      if (dx < -0.35 || dx > m.r + (e.T.q > 1.3 ? 0.25 : 0) || Math.abs(e.z - a.z) > 0.72 || Math.abs(e.y - a.y) > 1.7 || a.tiene && e !== a.tiene && a.Mn === "ginocchio") return;
+      if (dx < (m.gira ? -m.r : -0.35) || dx > m.r + (e.T.q > 1.3 ? 0.25 : 0) || Math.abs(e.z - a.z) > 0.72 || Math.abs(e.y - a.y) > 1.7 || a.tiene && e !== a.tiene && a.Mn === "ginocchio") return;
       a.presi.push(e);
       const f = a.eroe ? a.T.forza : a.T.dmg / 8 * (0.9 + lv * 0.06) * (H.length > 1 ? 0.92 : 0.8);
-      if (ferisci(e, m.dmg * f, a, a.dir * m.kb, m.giu) && w && a.eroe && --a.arma <= 0) {
+      const col = ferisci(e, m.dmg * f, a, (m.gira ? Math.sign(e.x - a.x) || 1 : a.dir) * m.kb, m.giu);
+      if (col && m.su && e.st === "volo") {
+        e.vy = m.su;
+        e.aer = 0;
+      }
+      if (col && m === MO.pugno2) a.due = true;
+      if (col && w && a.eroe && --a.arma <= 0) {
         molla(a.gm);
         a.gm = null;
         a.arma = 0;
@@ -1149,6 +1155,10 @@ GIOCHI.vicoli = function(hub) {
       if (Math.abs(h.ax) > 0.25 && !h.tiene) h.dir = Math.sign(h.ax);
       if (h.y > 0) {
         terraS(h, dt);
+        if (h.bA > 0 && h.vy > 5.6 && !h.arma) {
+          giravolta(h);
+          return;
+        }
         if (h.bA > 0) {
           h.bA = 0;
           mossa(h, "calcioV");
@@ -1160,6 +1170,11 @@ GIOCHI.vicoli = function(hub) {
         const e = h.tiene;
         if (e.st !== "preso") {
           h.tiene = null;
+          return;
+        }
+        if (h.t < 0.13 && h.bA > 0) {
+          lasciaTutto(h);
+          giravolta(h);
           return;
         }
         if (h.t > 2.6) {
@@ -1223,9 +1238,25 @@ GIOCHI.vicoli = function(hub) {
           mossa(h, "mazza");
           return;
         }
+        if (h.due && h.comb === 2 && h.cT > 0 && h.ax * h.dir > 0.4) {
+          h.due = false;
+          h.comb = 0;
+          mossa(h, "spallata");
+          say("Spallata!", 0.8, COL[h.slot]);
+          return;
+        }
+        h.due = false;
         h.comb = h.cT > 0 ? h.comb % 3 + 1 : 1;
         h.cT = 0.7;
         mossa(h, ["pugno1", "pugno2", "calcio"][h.comb - 1]);
+        return;
+      }
+      if (h.bB > 0 && h.due && h.comb === 2 && h.cT > 0 && !h.arma) {
+        h.bB = 0;
+        h.due = false;
+        h.comb = 0;
+        mossa(h, "montante");
+        say("Montante!", 0.8, COL[h.slot]);
         return;
       }
       if (h.bB > 0) {
@@ -1252,15 +1283,33 @@ GIOCHI.vicoli = function(hub) {
           h.st = "libero";
           return;
         }
+      } else if (m.corsa) {
+        h.vx = h.dir * 7.5;
+        h.x += h.vx * dt;
       } else {
         h.vx *= Math.exp(-dt * 10);
         h.x += (h.vx + (h.t < 0.12 ? h.dir * 1.6 : 0)) * dt;
       }
       if (h.t > m.c[0] && h.t < m.c[1]) colpi(h);
-      if (h.t > m.d && h.y <= 0) h.st = "libero";
+      if (h.t < 0.13 && h.y <= 0 && h.bB > 0 && h.Mn === "pugno1") giravolta(h);
+      if (h.t > m.d && h.y <= 0) {
+        h.st = "libero";
+        if (m.corsa) h.vx = 0;
+      }
     } else if (h.st === "getta" || h.st === "raccogli") {
       if (h.t > 0.26) h.st = "libero";
     } else comune(h, dt);
+  }
+  function giravolta(h) {
+    h.bA = h.bB = 0;
+    h.y = 0;
+    h.vy = 0;
+    h.comb = 0;
+    h.due = false;
+    if (h.hp > 12) h.hp -= 4;
+    mossa(h, "giravolta");
+    h.inv = Math.max(h.inv, 0.35);
+    say("Giravolta!", 0.8, COL[h.slot]);
   }
   function lancia(h, e) {
     h.tiene = null;
@@ -1715,6 +1764,7 @@ GIOCHI.vicoli = function(hub) {
       v = 24;
     }
     P.posa(f.F, n, v, f.x, f.y, f.z, f.dir, dt, ex);
+    if (f.st === "mossa" && f.M.gira) f.F.g.rotation.y += f.t / f.M.d * TAU * 2;
     P.lampo(f.F, f.lam > 0 ? 0.8 : f.st === "avviso" ? 0.25 + Math.sin(t * 40) * 0.25 : 0, f.lam > 0 ? "#ffffff" : "#ff3a2a");
     if (f.arma > 0 && !f.gm) f.gm = prendi("mazza");
     if (f.gm) {
@@ -1800,7 +1850,7 @@ GIOCHI.vicoli = function(hub) {
       P.regola(pl && mT > 0 ? msg : "", v ? "COLPISCI: tre colpi di fila. PRENDI/SALTA: vicino a un nemico lo afferra, e un compagno può colpirlo il doppio." : "", mC);
       P.ui.classList.toggle("alto", pl);
     }
-    P.hud(state, "", pl ? fase === "duello" ? "Duello " + Math.max(0, Math.ceil(fT)) : "Livello " + (lv + 1) + " di 4" : "", "Quattro livelli, quattro capi", (k) => {
+    P.hud(state, "", pl ? fase === "duello" ? "Duello " + Math.max(0, Math.ceil(fT)) : "Livello " + (lv + 1) + " di 4" : "", ["Quattro livelli, quattro capi", "Combo: due colpi, poi avanti + COLPISCI", "Combo: due colpi, poi SALTA", "Accerchiato? Premi i due pulsanti insieme"][Math.floor(now() / 3500) % 4], (k) => {
       const h = H.find((q) => q.k === k);
       if (!h) return null;
       return state === "lobby" ? [0, 0, h.T.nome] : [h.punti, h.vite, h.out ? "Fuori" : ""];
