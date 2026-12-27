@@ -58,6 +58,101 @@ window.MODA = window.MODA || (function() {
     t.anisotropy = 4;
     return t;
   }
+  let LEG = false, DET = 1;
+  const sg = (n, m) => Math.max(m, Math.round(n * DET));
+  const GRU = { opaco: "m", pelle: "m", luce: "m", seta: "s", lucido: "s", oro: "s" }, ML = {};
+  const LUCE = { tag: { value: new THREE.Color("#ff9ac8") } };
+  function luceV(p, sp) {
+    p.onBeforeCompile = (s) => {
+      s.uniforms.uTag = LUCE.tag;
+      s.vertexShader = s.vertexShader.replace("#include <skinbase_vertex>", "#ifdef USE_SKINNING\nmat4 boneMatX = getBoneMatrix( skinIndex.x );\n#endif").replace("#include <skinnormal_vertex>", "").replace("#include <skinning_vertex>", "#ifdef USE_SKINNING\ntransformed = ( bindMatrixInverse * ( boneMatX * vec4( transformed, 1.0 ) ) ).xyz;\n#endif").replace("#include <common>", "#include <common>\nvarying vec3 vLu; varying float vSp; uniform vec3 uTag;").replace("#include <fog_vertex>", "#include <fog_vertex>\n      #ifdef USE_SKINNING\n        vec3 nn = normalize( mat3( boneMatX ) * normal + 1e-6 ); vec3 pw = ( boneMatX * vec4( position, 1.0 ) ).xyz;\n      #else\n        vec3 nn = normalize( mat3( modelMatrix ) * normal ); vec3 pw = ( modelMatrix * vec4( position, 1.0 ) ).xyz;\n      #endif\n      vec3 so = vec3( -0.326, 0.634, 0.7 ); vLu = mix( vec3( 0.27, 0.19, 0.21 ), vec3( 0.56, 0.54, 0.53 ), nn.y * 0.5 + 0.5 ) + vec3( 0.72, 0.62, 0.52 ) * max( dot( nn, so ), 0.0 ) + uTag * 0.34 * max( dot( nn, vec3( 0.54, 0.54, -0.647 ) ), 0.0 );\n      vSp = ".concat(sp ? "0.17 * pow( max( dot( nn, normalize( so + normalize( cameraPosition - pw ) ) ), 0.0 ), 18.0 )" : "0.0", ";"));
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vLu; varying float vSp;").replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = ( diffuseColor.rgb * vLu + vSp ) * ( gl_FrontFacing ? 1.0 : 0.62 );");
+    };
+    p.customProgramCacheKey = () => "lv" + (sp ? 1 : 0);
+    return p;
+  }
+  function materiaL(g, m) {
+    if (m && m.f) {
+      const k = "T" + m.c + m.f;
+      if (MAT[k]) return MAT[k];
+      const p = luceV(new THREE.MeshBasicMaterial({ map: trama(m.c, m.f), side: 2 }));
+      TEX.push(k);
+      if (TEX.length > 40) {
+        const v = TEX.shift();
+        if (v !== k && MAT[v]) {
+          MAT[v].map.dispose();
+          MAT[v].dispose();
+          delete MAT[v];
+        }
+      }
+      return MAT[k] = p;
+    }
+    return ML[g] || (ML[g] = luceV(new THREE.MeshBasicMaterial({ vertexColors: true, side: 2 }), g === "s"));
+  }
+  function fondiL(r, unico) {
+    const ossa = [], b = {}, mm = new THREE.Matrix4(), col = new THREE.Color(), via = [];
+    r.traverse((e) => {
+      if (!e.geo) ossa.push(e);
+    });
+    r.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(r.matrixWorld).invert();
+    ossa.forEach((o, io) => {
+      (function cerca(q) {
+        q.children.forEach((e) => {
+          if (!e.geo) return;
+          const g = e.geo.index ? e.geo : e.geo, viso2 = r.userData.VI && o.parent === r.userData.H, k = e.m.f ? "T" + e.m.c + e.m.f : viso2 || unico ? "m" : GRU[e.m.k], n = g.attributes.position.count;
+          if (!g.index) {
+            const ix = [];
+            for (let i = 0; i < n; i++) ix.push(i);
+            g.setIndex(ix);
+          }
+          g.applyMatrix4(mm.multiplyMatrices(inv, e.matrixWorld));
+          const tieni = e.m.f ? ["position", "normal", "uv"] : ["position", "normal", "color"];
+          for (const a in g.attributes) if (tieni.indexOf(a) < 0) g.deleteAttribute(a);
+          if (!e.m.f && !g.attributes.color) {
+            const c = new Float32Array(n * 3);
+            col.set(e.m.c);
+            for (let i = 0; i < n; i++) {
+              c[i * 3] = col.r;
+              c[i * 3 + 1] = col.g;
+              c[i * 3 + 2] = col.b;
+            }
+            g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+          }
+          if (!unico) {
+            const s = new Uint8Array(n * 4), w = new Uint8Array(n * 4);
+            for (let i = 0; i < n; i++) {
+              s[i * 4] = io;
+              w[i * 4] = 255;
+            }
+            g.setAttribute("skinIndex", new THREE.BufferAttribute(s, 4));
+            g.setAttribute("skinWeight", new THREE.BufferAttribute(w, 4, true));
+          }
+          (b[k] = b[k] || { m: e.m, g: [] }).g.push(g);
+          via.push(e);
+          cerca(e);
+        });
+      })(o);
+    });
+    via.forEach((e) => {
+      if (e.parent) e.parent.remove(e);
+    });
+    const sk = unico ? null : new THREE.Skeleton(ossa.map((o) => o), ossa.map((o) => new THREE.Matrix4().copy(o.matrixWorld).invert().multiply(r.matrixWorld)));
+    r.userData.sk = sk;
+    for (const k in b) {
+      const G2 = mergeGeometries(b[k].g), m = materiaL(k, b[k].m);
+      b[k].g.forEach((q) => q.dispose());
+      if (unico) r.add(new THREE.Mesh(G2, m));
+      else {
+        const z = new THREE.SkinnedMesh(G2, m);
+        z.frustumCulled = false;
+        z.renderOrder = -3;
+        r.add(z);
+        z.bind(sk, new THREE.Matrix4());
+      }
+    }
+    return r;
+  }
   function materia(m) {
     const k = m.f ? m.c + m.f + m.k : m.k;
     if (MAT[k]) return MAT[k];
@@ -135,12 +230,13 @@ window.MODA = window.MODA || (function() {
     return r;
   }
   const butta = (r) => {
+    if (r.userData.sk) r.userData.sk.dispose();
     r.traverse((e) => {
       if (e.isMesh) e.geometry.dispose();
     });
     if (r.parent) r.parent.remove(r);
   };
-  const Sp = (r, a, b) => new THREE.SphereGeometry(r, a || 24, b || 18), Cap = (r, l, a, b) => new THREE.CapsuleGeometry(r, l, a || 5, b || 14), To = (r, t, a, b, c) => new THREE.TorusGeometry(r, t, a || 8, b || 28, c || TAU), tubo = (p, r, n) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map((q) => V(q[0], q[1], q[2]))), n || 14, r, 8);
+  const Sp = (r, a, b) => new THREE.SphereGeometry(r, sg(a || 24, 6), sg(b || 18, 4)), Cap = (r, l, a, b) => new THREE.CapsuleGeometry(r, l, sg(a || 5, 2), sg(b || 14, 6)), To = (r, t, a, b, c) => new THREE.TorusGeometry(r, t, sg(a || 8, 4), sg(b || 28, 9), c || TAU), tubo = (p, r, n) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map((q) => V(q[0], q[1], q[2]))), sg(n || 14, Math.min(n || 14, 4)), r, sg(8, 4));
   const CORPI = {
     donna: { gamba: 1.68, testa: 0.228, an: [[-0.12, 0.2, 0.07, 0.12], [0, 0.306, 0.13, 0.2], [0.13, 0.328, 0.164, 0.226], [0.31, 0.288, 0.16, 0.19], [0.5, 0.2, 0.13, 0.134], [0.66, 0.218, 0.148, 0.142], [0.85, 0.258, 0.214, 0.158], [1, 0.262, 0.178, 0.16], [1.11, 0.256, 0.124, 0.146], [1.19, 0.172, 0.096, 0.12], [1.26, 0.082, 0.075, 0.087], [1.47, 0.068, 0.07, 0.076]], sp: [0.258, 1.1], vita: 0.5, br: [0.055, 0.045, 0.6, 0.03, 0.53], ga: [0.15, 0.086, 0.84, 0.042, 0.82], anca: 0.158 },
     uomo: { gamba: 1.71, testa: 0.242, an: [[-0.07, 0.07, 0.07, 0.1], [0, 0.25, 0.13, 0.165], [0.13, 0.315, 0.182, 0.208], [0.33, 0.296, 0.188, 0.188], [0.53, 0.286, 0.184, 0.174], [0.72, 0.328, 0.202, 0.19], [0.94, 0.383, 0.226, 0.206], [1.08, 0.398, 0.206, 0.212], [1.2, 0.385, 0.16, 0.19], [1.29, 0.265, 0.128, 0.16], [1.36, 0.132, 0.11, 0.126], [1.54, 0.106, 0.1, 0.11]], sp: [0.405, 1.17], vita: 0.52, br: [0.1, 0.078, 0.64, 0.053, 0.56], ga: [0.165, 0.112, 0.86, 0.064, 0.83], anca: 0.165 },
@@ -149,7 +245,7 @@ window.MODA = window.MODA || (function() {
   CORPI.bimbo = Object.assign({}, CORPI.bimba, { an: CORPI.bimba.an.map((a) => [a[0], a[1] * 1.04, a[2], a[3]]), sp: [0.236, 0.785] });
   function guscio(an, d, y0, y1, o) {
     o = o || {};
-    const n = o.n || 40, R = o.righe || 22, f0 = o.apri || 0, pos = [], uv = [], ix = [], es = 0.94, alt = (y, k) => {
+    const n = DET === 1 ? o.n || 40 : Math.max(18, sg(o.n || 40, 18), (o.pieghe || 0) * 3), R = DET === 1 ? o.righe || 22 : Math.min(o.righe || 22, sg(o.righe || 22, 6)), f0 = o.apri || 0, pos = [], uv = [], ix = [], es = 0.94, alt = (y, k) => {
       if (y <= an[0][0]) return an[0][k];
       for (let i = 1; i < an.length; i++) if (y <= an[i][0]) {
         const p0 = an[Math.max(0, i - 2)][k], p1 = an[i - 1][k], p2 = an[i][k], p3 = an[Math.min(an.length - 1, i + 1)][k], t = (y - an[i - 1][0]) / (an[i][0] - an[i - 1][0]);
@@ -190,7 +286,7 @@ window.MODA = window.MODA || (function() {
   const arto = (r1, r2, l, mu, d, k, sv, su) => {
     k = k === void 0 ? 1 : k;
     d = d || 0;
-    const p = [], N = 14;
+    const p = [], N = sg(14, 5);
     if (!d) p.push([1e-3, r1 * 0.78], [r1 * 0.7, r1 * 0.52]);
     else if (su) p.push([(r1 + d) * 0.62, su * 1.25], [(r1 + d) * 0.86, su * 0.85], [(r1 + d) * 0.97, su * 0.4]);
     else p.push([(r1 + d) * 0.4, (r1 + d) * 0.66], [(r1 + d) * 0.8, (r1 + d) * 0.4]);
@@ -199,19 +295,19 @@ window.MODA = window.MODA || (function() {
       p.push([lerp(r1, r2, t) + Math.sin(Math.pow(t, 0.75) * Math.PI) * r1 * (mu || 0) + d + (sv || 0) * Math.pow(t / k, 2.4), -t * l]);
     }
     if (!d) p.push([r2 * 0.75, -l - r2 * 0.6], [1e-3, -l - r2 * 0.9]);
-    const g = new THREE.LatheGeometry(p.reverse().map((q) => new THREE.Vector2(Math.max(1e-3, q[0]), q[1])), 20);
+    const g = new THREE.LatheGeometry(p.reverse().map((q) => new THREE.Vector2(Math.max(1e-3, q[0]), q[1])), sg(20, 8));
     const u = g.attributes.uv, ps = g.attributes.position;
     for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 1.6, ps.getY(i) * 1.7);
     return g;
   };
   const artoDa = (r1, r2, l, mu, d, k0) => {
-    const p = [], N = 14;
+    const p = [], N = sg(14, 4);
     for (let i = 0; i <= N; i++) {
       const t = k0 + (1 - k0) * i / N;
       p.push([lerp(r1, r2, t) + Math.sin(Math.pow(t, 0.75) * Math.PI) * r1 * (mu || 0) + (d || 0), -t * l]);
     }
     if (!d) p.push([r2 * 0.75, -l - r2 * 0.6], [1e-3, -l - r2 * 0.9]);
-    return new THREE.LatheGeometry(p.reverse().map((q) => new THREE.Vector2(Math.max(1e-3, q[0]), q[1])), 20);
+    return new THREE.LatheGeometry(p.reverse().map((q) => new THREE.Vector2(Math.max(1e-3, q[0]), q[1])), sg(20, 8));
   };
   const SO = [
     ["tshirt", "T-shirt", "dufm", "sport casual mare", { ma: 0.42 }],
@@ -352,6 +448,7 @@ window.MODA = window.MODA || (function() {
   }
   function veste(l, cat, opz) {
     opz = opz || {};
+    DET = opz.det || 1;
     const c = CORPI[cat], an = c.an, adulto = cat === "donna" || cat === "uomo", fem = cat === "donna" || cat === "bimba", r = new THREE.Group(), t = new THREE.Group(), pe = T(PELLE[l.pe], "pelle"), top = an[an.length - 1][0], collo = an[an.length - 2][0], S = c.br, Q = c.ga, k1 = c.sp[1] / 1.1, dd = adulto ? 1 : 0.8;
     const ga = c.gamba;
     t.position.y = ga;
@@ -616,7 +713,11 @@ window.MODA = window.MODA || (function() {
     if (gi && gi.lu > 0.4) lunga = Math.max(lunga, 0.71);
     const A = { t, H, B, P, gn, VI, R, str: !!(st && st.g && !st.n), lunga, sir, ga: t.position.y, cat, alt: t.position.y + H.position.y + R * 1.05 };
     r.userData = A;
-    fondi(r, opz.ombre);
+    DET = 1;
+    if (LEG) {
+      fondiL(r);
+      A.svelto = true;
+    } else fondi(r, opz.ombre);
     return r;
   }
   function zAt(an, y, k) {
@@ -750,7 +851,7 @@ window.MODA = window.MODA || (function() {
   function capelli(H, R, l, ex, fem, adulto) {
     const k = l.ca[0], m = T(l.ca[1], "pelle"), co = ex.lana || ex.casco || ex.punta || ex.berretto || ex.marinaio || ex.paglia, F = 0.86, cio = (p, r, n) => M(H, tubo(p.map((q) => [q[0] * F * R, q[1] * R, q[2] * 0.97 * R]), r * R, n || 12), m), pal = (x, y, z, r, a, b, c) => M(H, Sp(R * r, 16, 12), m, x * F * R, y * R, z * R).scale.set(a || 1, b || 1, c || 1);
     const cappa = (vol, fr, te, la, nu, pr) => {
-      const n = 72, q = 26, pos = [], ix = [], cc = [], ch = new THREE.Color(l.ca[1]), sc = ch.clone().multiplyScalar(0.72), z = new THREE.Color(), P = [[0, fr], [0.5, fr - 0.03], [0.95, te], [1.28, la], [1.62, la - 0.02], [2, nu * 0.75], [Math.PI, nu]], lim = (a) => {
+      const n = sg(72, 30), q = sg(26, 9), pos = [], ix = [], cc = [], ch = new THREE.Color(l.ca[1]), sc = ch.clone().multiplyScalar(0.72), z = new THREE.Color(), P = [[0, fr], [0.5, fr - 0.03], [0.95, te], [1.28, la], [1.62, la - 0.02], [2, nu * 0.75], [Math.PI, nu]], lim = (a) => {
         a = Math.abs(a);
         for (let i = 1; i < P.length; i++) if (a <= P[i][0]) {
           let t = (a - P[i - 1][0]) / (P[i][0] - P[i - 1][0]);
@@ -1083,6 +1184,16 @@ window.MODA = window.MODA || (function() {
     if (!V2) return;
     f = f || {};
     const o = f.o || [0, 0];
+    if (r.userData.svelto) {
+      const z = (g, v) => g.scale.setScalar(v ? 1 : 1e-4);
+      [-1, 1].forEach((s, i) => {
+        z(V2.ap[s], !o[i]);
+        z(V2.ch[s], o[i]);
+        V2.so[s].position.y = (f.s || 0) * r.userData.R * 0.07;
+      });
+      V2.bo.forEach((b, i) => z(b, i === (f.b || 0)));
+      return;
+    }
     [-1, 1].forEach((s, i) => {
       V2.ap[s].visible = !o[i];
       V2.ch[s].visible = !!o[i];
@@ -1170,7 +1281,9 @@ window.MODA = window.MODA || (function() {
     }
     return pulisci(l, cat);
   }
-  return { THREE, CORPI, CAT, TAB, IDX, PELLE, OCCHI, CHIOME, COLORI, LABBRA, OMBRA, VISI, FANT, TEMI, POSE, MOSSE, faccia, base, pulisci, veste, butta, posa, giuria, stilista, T, M, fondi };
+  return { THREE, CORPI, CAT, TAB, IDX, PELLE, OCCHI, CHIOME, COLORI, LABBRA, OMBRA, VISI, FANT, TEMI, POSE, MOSSE, faccia, leggero() {
+    LEG = true;
+  }, LUCE, fondiL, base, pulisci, veste, butta, posa, giuria, stilista, T, M, fondi };
 })();
 window.MODATEL = window.MODATEL || (function() {
   "use strict";
