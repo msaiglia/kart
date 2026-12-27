@@ -697,7 +697,7 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
 </script>
 <script>const AUD = /* @__PURE__ */ (function() {
   let ctx = null, out, mus, fx, eng, crowd, skid, noise, style = "gioco", mode = "lobby", step = 0, next = 0, fast = false;
-  const DUR = { "menu": 71.11111, "corsa": 50.52633, "sciame": 60.95238, "fuga": 57.31342, "salta": 50.52633, "re": 66.20689, "run": 65.08474, "sagra": 30.47619, "corsari": 34.28571, "guardia": 83.47825, "ring": 55.65218, "vicoli": 73.84615 }, br = { id: "menu", buf: null, src: null, g: null, stato: "" };
+  const DUR = { "menu": 71.11111, "corsa": 50.52633, "sciame": 60.95238, "fuga": 57.31342, "salta": 50.52633, "re": 66.20689, "run": 65.08474, "sagra": 30.47619, "corsari": 34.28571, "guardia": 83.47825, "ring": 55.65218, "vicoli": 67.36841 }, br = { id: "menu", buf: null, src: null, g: null, stato: "" };
   const cars = [], f = (n) => 440 * Math.pow(2, (n - 69) / 12);
   function init(c) {
     ctx = c;
@@ -838,7 +838,7 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
   function carica() {
     const id = br.id;
     br.stato = "carico";
-    fetch("musica/" + id + ".mp3?v=fdc77e16").then((r) => {
+    fetch("musica/" + id + ".mp3?v=6e7b7f65").then((r) => {
       if (!r.ok) throw new Error(r.status);
       return r.arrayBuffer();
     }).then((a) => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no))).then((b) => {
@@ -1208,7 +1208,7 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
     let errT = 0;
     const load = (f) => loaded[f] || (loaded[f] = new Promise((ok, no) => {
       const e = document.createElement("script");
-      e.src = f + "?v=0409c310";
+      e.src = f + "?v=191d2cb1";
       e.onload = ok;
       e.onerror = () => {
         delete loaded[f];
