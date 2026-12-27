@@ -1208,7 +1208,7 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
     let errT = 0;
     const load = (f) => loaded[f] || (loaded[f] = new Promise((ok, no) => {
       const e = document.createElement("script");
-      e.src = f + "?v=3609a817";
+      e.src = f + "?v=0409c310";
       e.onload = ok;
       e.onerror = () => {
         delete loaded[f];
@@ -1270,6 +1270,25 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
       }
     }
     addEventListener("popstate", () => toMenu(true));
+    let guai = 0;
+    function esci(m2) {
+      guai = 0;
+      const g = game;
+      toMenu();
+      game = null;
+      gid = "";
+      try {
+        if (g) g.destroy();
+      } catch (e) {
+      }
+      errT = now() + 8e3;
+      set("mmsg", m2);
+    }
+    document.addEventListener("webglcontextlost", (e) => {
+      if (live && e.target.isConnected !== false && $("scene").contains(e.target)) setTimeout(() => {
+        if (live) esci("La TV ha interrotto la grafica, riapri il gioco");
+      }, 0);
+    }, true);
     $("gplay").onclick = play;
     pick(0);
     show("menu", true);
@@ -1278,8 +1297,14 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
       const t = now(), ms = t - last;
       last = t;
       if (ms < 1e3) fr.add(ms);
-      if (live) live.frame(t, ms);
-      else AUD.update([], 0);
+      try {
+        if (live) live.frame(t, ms);
+        else AUD.update([], 0);
+        guai = Math.max(0, guai - 0.05);
+      } catch (e) {
+        if (window.console) console.error("gioco " + gid + ":", e);
+        if (++guai > 40) esci("Il gioco si è inceppato, riaprilo dal menu");
+      }
       if (t - lastHud > 200) {
         lastHud = t;
         if (!live) menuHud();

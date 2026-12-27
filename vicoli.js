@@ -962,6 +962,7 @@ GIOCHI.vicoli = function(hub) {
     o.rotation.set(0, 0, 0);
     return o;
   }, molla = (o) => {
+    if (!o) return;
     o.uso = 0;
     o.visible = false;
   };
@@ -1221,7 +1222,7 @@ GIOCHI.vicoli = function(hub) {
         e.aer = 0;
       }
       if (col && m === MO.pugno2) a.due = true;
-      if (col && w && a.eroe && --a.arma <= 0) {
+      if (col && w && a.eroe && a.arma > 0 && --a.arma <= 0) {
         molla(a.gm);
         a.gm = null;
         a.arma = 0;
