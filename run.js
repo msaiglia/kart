@@ -79,7 +79,7 @@ GIOCHI.run = function(hub) {
     const s = AUD.style;
     if (f || s !== vecchioStile) {
       vecchioStile = s;
-      R.imposta(s === "muto", s !== "effetti");
+      R.imposta(s === "muto", false);
     }
     if (AUD.ready()) R.avvia(AUD.ctx);
   }
@@ -155,6 +155,8 @@ GIOCHI.run = function(hub) {
       R.com.f = ok && turno.br ? 1 : 0;
       if (!ok && R.stato === "pausa" && t - (turno ? turno.seen : 0) > 25e3) R.termina();
     }
+    AUD.setMode(state === "play" ? "race" : "lobby");
+    AUD.update([], 0);
     R.quadro(ms);
     if (state === "play" && R.stato === "fine") fine();
     else if (state !== "play" && t - ls > 350) testo();
