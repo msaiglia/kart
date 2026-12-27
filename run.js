@@ -12,10 +12,10 @@ GIOCHI.run = function(hub) {
   const fr = el("iframe");
   fr.style.cssText = "border:0;width:100%;height:100%;display:block";
   fr.setAttribute("allow", "autoplay");
-  fr.src = "run-race.html?v=4f2497d4#tv";
+  fr.src = "run-race.html?v=5dc89275#tv";
   box.appendChild(fr);
   $("scene").appendChild(box);
-  let R = null, attivo = false, state = "lobby", turno = null, ls = 0, premiato = false, tFine = 0, via = false, vecchioStile = "";
+  let doppio = false, R = null, attivo = false, state = "lobby", turno = null, ls = 0, premiato = false, tFine = 0, via = false, vecchioStile = "";
   const lista = () => players.filter(Boolean), presenti = () => players.filter(online), num = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ".");
   const classifica = () => lista().filter((k) => k.run && k.run.fatto).sort((a, b) => b.run.punti - a.run.punti);
   const prossimo = () => {
@@ -41,7 +41,7 @@ GIOCHI.run = function(hub) {
   function testo() {
     if (!R || state === "play") return;
     if (!turno || !online(turno)) turno = prossimo() || presenti()[0] || null;
-    const p = presenti(), n = p.length > 1 && turno ? (premiato ? "Nuova sfida, comincia " : "Tocca a ") + turno.name + ". " : "", s = turno ? n + "Premi «Via!» sul telefono" : "Inquadra il codice nel menu per entrare";
+    const p = presenti(), n = p.length > 1 && turno ? (premiato ? "Nuova sfida, comincia " : "Tocca a ") + turno.name + ". " : "", s = turno ? n + "Strada a " + (doppio ? "doppio senso" : "senso unico") + ". Premi «Via!» sul telefono" : "Inquadra il codice nel menu per entrare";
     R.extra = classifica().length ? extra : "";
     const q = s + state + JSON.stringify(classifica().map((k) => [k.slot, k.name, k.run.punti, k.run.vinti]));
     if (q === sig) return;
@@ -102,6 +102,7 @@ GIOCHI.run = function(hub) {
     R.pilota = turno.name;
     R.colore = COL[turno.slot];
     R.liv.spinta = { facile: 0.72, normale: 1, esperto: 1.12 }[turno.lv] || 1;
+    R.liv.doppio = doppio;
     stile(true);
     R.inizia();
     hub.fr.reset();
@@ -130,6 +131,15 @@ GIOCHI.run = function(hub) {
     if (!R) return;
     if (state === "play") {
       if (k === turno && a === "b") R.turbo();
+      return;
+    }
+    if (a === "b") {
+      doppio = !doppio;
+      R.liv.doppio = doppio;
+      AUD.play("beep");
+      R.demo();
+      sig = "";
+      testo();
       return;
     }
     if (a === "a" && !(k.run && k.run.fatto && !premiato)) {
@@ -166,7 +176,7 @@ GIOCHI.run = function(hub) {
       players.forEach((k) => {
         if (!k) return;
         const io = k === turno, gioca = state === "play";
-        send(k, { t: "st", g: "run", s: gioca ? "play" : state, i: gioca ? io ? num(d.punti) + " punti" : "Guida " + (turno ? turno.name : "") : k.run && k.run.fatto ? "Hai fatto " + num(k.run.punti) : io ? "Tocca a te" : "Pronto", a: gioca ? "FRENO" : k.run && k.run.fatto && !premiato ? "Hai già corso" : io ? "Tocca a te" : "Guido io", b: d.turbo > 0 && gioca ? "TURBO!" : "TURBO " + (gioca ? Math.round(d.carica * 100) : 0) + "%", mus: AUD.style, pts: k.pts });
+        send(k, { t: "st", g: "run", s: gioca ? "play" : state, i: gioca ? io ? num(d.punti) + " punti" : "Guida " + (turno ? turno.name : "") : k.run && k.run.fatto ? "Hai fatto " + num(k.run.punti) : io ? "Tocca a te" : "Pronto", a: gioca ? "FRENO" : k.run && k.run.fatto && !premiato ? "Hai già corso" : io ? "Tocca a te" : "Guido io", b: !gioca ? doppio ? "DOPPIO SENSO" : "SENSO UNICO" : d.turbo > 0 ? "TURBO!" : "TURBO " + Math.round(d.carica * 100) + "%", mus: AUD.style, pts: k.pts });
       });
     }
   }
